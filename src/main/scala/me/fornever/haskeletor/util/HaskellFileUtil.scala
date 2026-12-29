@@ -14,6 +14,7 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileEditor.{FileDocumentManager, FileEditorManager}
 import com.intellij.openapi.project.{Project, ProjectUtil}
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.vfs.newvfs.ManagingFS
 import com.intellij.openapi.vfs.{LocalFileSystem, VirtualFile, VirtualFileManager}
 import com.intellij.psi.{PsiDocumentManager, PsiFile}
 import me.fornever.haskeletor.HaskellFileType
@@ -41,8 +42,10 @@ object HaskellFileUtil:
   def saveFileAsIsInDispatchThread(virtualFile: VirtualFile): Unit =
     findDocument(virtualFile).foreach(d => {
       WriteAction.runAndWait(() =>
-        FileDocManager.saveDocumentAsIs(d)
+        FileDocumentManager.getInstance().saveDocumentAsIs(d)
       )
+      // GHCi reads from disk, but the VFS can still have a pending write after the write action.
+      ManagingFS.getInstance().flushPendingUpdates(virtualFile)
     })
 
   def saveFile(psiFile: PsiFile): Unit =
